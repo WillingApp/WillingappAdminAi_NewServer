@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Title, Card, Alert, Badge, Group, ThemeIcon, Text, Avatar, Button, ActionIcon, Tooltip } from '@mantine/core';
+import { Title, Card, Alert, Badge, Group, ThemeIcon, Text, Avatar, Button, ActionIcon, Tooltip, Select } from '@mantine/core';
 import { IconCircleCheck, IconCircleX, IconUsers, IconTrash, IconPlus } from '@tabler/icons-react';
 import { useDebouncedValue } from '@mantine/hooks';
 import groupService from '../services/groupService';
@@ -15,10 +15,11 @@ const ROW_HEIGHT = 52;
 const UI_OFFSET = 350;
 
 const Groups: React.FC = () => {
-    const { page, setPage, take, skip } = useTablePagination(ROW_HEIGHT, UI_OFFSET);
+    const { page, setPage, take, skip, containerRef } = useTablePagination(ROW_HEIGHT, UI_OFFSET);
     const searchContext = useTableSearch();
     const [createModalOpened, setCreateModalOpened] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
+    const [activeFilter, setActiveFilter] = useState<'all' | 'active'>('all');
 
     // Get search term from context or default to empty string
     const searchTerm = searchContext?.searchTerm || '';
@@ -30,6 +31,7 @@ const Groups: React.FC = () => {
         void execute({
             take,
             skip,
+            activeOnly: activeFilter === 'active',
             Filter: debouncedSearch ? {
                 Search: {
                     SearchTerm: debouncedSearch
@@ -38,7 +40,7 @@ const Groups: React.FC = () => {
         }).catch(() => {
             // useApi exposes the failure in the screen.
         });
-    }, [execute, take, skip, debouncedSearch]);
+    }, [execute, take, skip, debouncedSearch, activeFilter]);
 
     // Synchronize page-level settings with the global search in header
     useEffect(() => {
@@ -58,7 +60,11 @@ const Groups: React.FC = () => {
     // Reset to page 1 when search term changes
     useEffect(() => {
         setPage(1);
-    }, [debouncedSearch, setPage]);
+    }, [debouncedSearch, activeFilter, setPage]);
+
+    const GroupExpansion = useCallback(({ data: group }: { data: GroupType }) => (
+        <GroupUsersExpansion data={group} onGroupChanged={loadData} />
+    ), [loadData]);
 
     useEffect(() => {
         loadData();
@@ -171,19 +177,22 @@ const Groups: React.FC = () => {
                     <Title order={2}>Groups Management</Title>
                     {!error && <Badge size="lg" variant="filled">{totalItems} Total Groups</Badge>}
                 </Group>
-                <Button
-                    leftSection={<IconPlus size={18} />}
-                    onClick={() => setCreateModalOpened(true)}
-                >
-                    Create Group
-                </Button>
+                <Group align="end">
+                    <Select label="Filter groups" aria-label="Filter groups" value={activeFilter}
+                        onChange={value => setActiveFilter(value === 'active' ? 'active' : 'all')}
+                        allowDeselect={false} data={[{ value: 'all', label: 'All groups' },
+                            { value: 'active', label: 'Active groups' }]} />
+                    <Button leftSection={<IconPlus size={18} />} onClick={() => setCreateModalOpened(true)}>
+                        Create Group
+                    </Button>
+                </Group>
             </Group>
 
             {error && <Alert color="red" title="טעינת הקבוצות נכשלה" mb="md">
                 <Text mb="xs">{error}</Text>
                 <Button size="xs" variant="light" onClick={loadData}>ניסיון חוזר</Button>
             </Alert>}
-            <div className="Groups-tableContainer">
+            <div className="Groups-tableContainer" ref={containerRef}>
                 {!error && <GenericTable<GroupType>
                     data={data?.data?.items || []}
                     total={totalItems}
@@ -192,7 +201,7 @@ const Groups: React.FC = () => {
                     page={page}
                     pageSize={take}
                     onPageChange={setPage}
-                    ExpansionComponent={GroupUsersExpansion}
+                    ExpansionComponent={GroupExpansion}
                     emptyMessage="No groups found."
                 />}
             </div>
