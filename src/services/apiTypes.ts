@@ -80,7 +80,6 @@ export interface CreateGroupPayload {
 
 export interface AddUserPayload {
     userId: number;
-    phone: string;
     isAdmin: boolean;
 }
 
