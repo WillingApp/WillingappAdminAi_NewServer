@@ -15,7 +15,10 @@ jest.mock('../components/GenericTable', () => {
     const React = require('react');
     return { ...actual, useTablePagination: () => {
         const [page, setPage] = React.useState(1);
-        return { page, setPage, take: 10, skip: (page - 1) * 10, containerRef: () => {}, ready: true };
+        const [layout, setLayout] = React.useState({ ready: false, take: 11 });
+        React.useEffect(() => { setLayout({ ready: true, take: 10 }); }, []);
+        return { page, setPage, take: layout.take, skip: (page - 1) * layout.take,
+            containerRef: () => {}, ready: layout.ready };
     } };
 });
 
@@ -44,6 +47,7 @@ test('searches and filters groups while resetting pagination', async () => {
     renderGroups();
     expect(await screen.findByText('Helpers')).toBeInTheDocument();
     expect(groupService.getGroups).toHaveBeenCalledWith(expect.objectContaining({ activeOnly: false, skip: 0 }));
+    expect(groupService.getGroups).toHaveBeenCalledTimes(1);
     fireEvent.click(screen.getByRole('button', { name: '2' }));
     await waitFor(() => expect(groupService.getGroups).toHaveBeenCalledWith(expect.objectContaining({ skip: 10 })));
     fireEvent.click(screen.getByRole('textbox', { name: 'Filter groups' }));
@@ -55,6 +59,13 @@ test('searches and filters groups while resetting pagination', async () => {
     await waitFor(() => expect(groupService.getGroups).toHaveBeenCalledWith(expect.objectContaining({
         activeOnly: true, skip: 0, Filter: { Search: { SearchTerm: 'help code' } },
     })), { timeout: 2000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByLabelText('Search groups')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Filter groups' })).toHaveValue('All groups');
+    await waitFor(() => {
+        const last = groupService.getGroups.mock.calls[groupService.getGroups.mock.calls.length - 1][0];
+        expect(last).toEqual(expect.objectContaining({ activeOnly: false, Filter: undefined, skip: 0 }));
+    }, { timeout: 2000 });
 });
 
 test('list failure displays a retry instead of an empty result', async () => {
@@ -62,6 +73,6 @@ test('list failure displays a retry instead of an empty result', async () => {
     renderGroups();
     expect(await screen.findByText('Groups unavailable')).toBeInTheDocument();
     expect(screen.queryByText('No groups found.')).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'ניסיון חוזר' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByText('No groups found.')).toBeInTheDocument();
 });

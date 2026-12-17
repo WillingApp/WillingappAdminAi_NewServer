@@ -16,3 +16,18 @@
 .GenericTable-row-default {
     cursor: default;
 }
+
+.GenericTable-sortButton {
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    font-weight: inherit;
+    cursor: pointer;
+}
+
+.GenericTable-sortButton:hover,
+.GenericTable-sortButton:focus-visible {
+    text-decoration: underline;
+}

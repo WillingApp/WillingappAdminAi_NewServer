@@ -109,10 +109,10 @@ const Settings: React.FC = () => {
     };
 
     const columns: ColumnDef<AdminUser>[] = [
-        { header: 'ID', key: 'id' },
-        { header: 'Name', key: 'name' },
-        { header: 'Username', key: 'username' },
-        { header: 'Status', key: 'isActive', render: item => <Badge color={item.isActive ? 'green' : 'gray'}>{item.isActive ? 'Active' : 'Inactive'}</Badge> },
+        { header: 'ID', key: 'id', sortValue: item => item.id },
+        { header: 'Name', key: 'name', sortValue: item => item.name },
+        { header: 'Username', key: 'username', sortValue: item => item.username },
+        { header: 'Status', key: 'isActive', sortValue: item => Number(item.isActive), render: item => <Badge color={item.isActive ? 'green' : 'gray'}>{item.isActive ? 'Active' : 'Inactive'}</Badge> },
         { header: 'Actions', key: 'actions', render: item => (
             <Button size="xs" variant="light" color={item.isActive ? 'red' : 'green'} disabled={loading || updating || item.id === authUser?.userId}
                 onClick={() => setSelectedAdmin(item)}>
@@ -142,6 +142,9 @@ const Settings: React.FC = () => {
                                 value={search} onChange={event => setSearch(event.currentTarget.value)} />
                             <Select label="Status" value={status} allowDeselect={false} onChange={setStatus}
                                 data={[{ value: 'all', label: 'All' }, { value: 'active', label: 'Active' }, { value: 'inactive', label: 'Inactive' }]} />
+                            <Button variant="subtle" onClick={() => { setSearch(''); setStatus('all'); setPage(1); }}>
+                                Clear filters
+                            </Button>
                             <Button variant="outline" onClick={() => setRevision(value => value + 1)} loading={loading}>Refresh</Button>
                             <Badge>{total} administrators</Badge>
                         </Group>

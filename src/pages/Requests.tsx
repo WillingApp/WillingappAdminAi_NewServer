@@ -22,7 +22,7 @@ function formatDate(value: string | null): string {
 
 function locationName(post: Post): string {
     const names = post.place?.city?.names;
-    return names?.find(name => name.languageId === 1)?.name || names?.[0]?.name || '-';
+    return names?.find(name => name.languageId === 2 && name.name.trim())?.name || names?.find(name => name.name.trim())?.name || '-';
 }
 
 const Requests: React.FC = () => {
@@ -99,9 +99,9 @@ const Requests: React.FC = () => {
     };
 
     const columns = useMemo<ColumnDef<Post>[]>(() => [
-        { header: 'ID', key: 'id' },
+        { header: 'ID', key: 'id', sortValue: item => item.id },
         {
-            header: 'Images', key: 'images',
+            header: 'Images', key: 'images', sortValue: item => item.images.length,
             render: item => item.images.length > 0 ? (
                 <Group gap={4}>
                     <IconPhoto size={16} color="var(--mantine-color-blue-filled)" />
@@ -109,15 +109,15 @@ const Requests: React.FC = () => {
                 </Group>
             ) : '-',
         },
-        { header: 'Publisher', key: 'user', render: item => item.user?.name || `#${item.userId}` },
-        { header: 'Group', key: 'group', render: item => item.group?.name || 'No group' },
-        { header: 'Category', key: 'categoryId', render: item => getTranslation('categories', item.categoryId) },
-        { header: 'Content', key: 'content', render: item => <div className="Requests-contentCell">{item.content || '-'}</div> },
-        { header: 'City Name', key: 'place', render: locationName },
-        { header: 'Created At', key: 'creationTime', render: item => formatDate(item.creationTime) },
-        { header: 'Expire Date', key: 'expirationTime', render: item => formatDate(item.expirationTime) },
+        { header: 'Publisher', key: 'user', render: item => item.user?.name || `#${item.userId}`, sortValue: item => item.user?.name || item.userId },
+        { header: 'Group', key: 'group', render: item => item.group?.name || 'No group', sortValue: item => item.group?.name },
+        { header: 'Category', key: 'categoryId', render: item => getTranslation('categories', item.categoryId), sortValue: item => getTranslation('categories', item.categoryId) },
+        { header: 'Content', key: 'content', render: item => <div className="Requests-contentCell">{item.content || '-'}</div>, sortValue: item => item.content },
+        { header: 'City Name', key: 'place', render: locationName, sortValue: locationName },
+        { header: 'Created At', key: 'creationTime', render: item => formatDate(item.creationTime), sortValue: item => Date.parse(item.creationTime) || null },
+        { header: 'Expire Date', key: 'expirationTime', render: item => formatDate(item.expirationTime), sortValue: item => item.expirationTime ? Date.parse(item.expirationTime) || null : null },
         {
-            header: 'Status', key: 'statusId',
+            header: 'Status', key: 'statusId', sortValue: item => item.statusId,
             render: item => <Badge color={item.isActive ? 'green' : 'gray'} variant="outline" size="sm">
                 {getTranslation('postStatuses', item.statusId)}
             </Badge>,
@@ -153,7 +153,10 @@ const Requests: React.FC = () => {
         <Card shadow="sm" padding="lg" radius="md" withBorder className="Requests-card" flex={1}>
             <Group justify="space-between" mb="md">
                 <Title order={2}>Requests Management</Title>
-                {!error && data && <Badge size="lg" variant="filled">{totalItems} Total Requests</Badge>}
+                <Group>
+                    <Button variant="subtle" onClick={() => { searchContext?.clearSearch(); setPage(1); }}>Clear filters</Button>
+                    {!error && data && <Badge size="lg" variant="filled">{totalItems} Total Requests</Badge>}
+                </Group>
             </Group>
             {error && <Alert color="red" title="Failed to load requests" mb="md">
                 <Text mb="xs">{error}</Text>

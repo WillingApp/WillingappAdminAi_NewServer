@@ -27,6 +27,8 @@ test('user list sends search, status and pagination to the admin route', async (
     expect(parsed.pathname).toBe('/Admin/User');
     expect(parsed.searchParams.get('Filter.Search.SearchTerm')).toBe('050');
     expect(parsed.searchParams.get('Filter.StatusId')).toBe('2');
+    expect(parsed.searchParams.get('Filter.Name')).toBeNull();
+    expect(parsed.searchParams.get('SortField')).toBeNull();
     expect(parsed.searchParams.get('take')).toBe('10');
     expect(parsed.searchParams.get('skip')).toBe('10');
     expect(options.headers.get('Authorization')).toBe('Bearer admin-token');

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { useResizeObserver } from '@mantine/hooks';
 import {
     Table,
@@ -16,6 +16,7 @@ export interface ColumnDef<T> {
     header: string;
     key: keyof T | string;
     render?: (item: T) => React.ReactNode;
+    sortValue?: (item: T) => string | number | boolean | null | undefined;
 }
 
 interface GenericTableProps<T> {
@@ -70,6 +71,27 @@ export function GenericTable<T extends { id: string | number }>({
     loadingMessage = 'Loading data...',
 }: GenericTableProps<T>) {
     const [expandedRow, setExpandedRow] = useState<string | number | null>(null);
+    const [sort, setSort] = useState<{ key: string; direction: 'asc' | 'desc' } | null>(null);
+    const collator = useMemo(() => new Intl.Collator('en', { numeric: true, sensitivity: 'base' }), []);
+    const sortedData = useMemo(() => {
+        if (!sort) return data;
+        const column = columns.find(item => String(item.key) === sort.key);
+        if (!column?.sortValue) return data;
+        return data.map((item, index) => ({ item, index })).sort((a, b) => {
+            const first = column.sortValue!(a.item);
+            const second = column.sortValue!(b.item);
+            if (first == null) return second == null ? a.index - b.index : 1;
+            if (second == null) return -1;
+            const comparison = typeof first === 'number' && typeof second === 'number'
+                ? first - second : collator.compare(String(first), String(second));
+            return comparison === 0 ? a.index - b.index : comparison * (sort.direction === 'asc' ? 1 : -1);
+        }).map(({ item }) => item);
+    }, [data, columns, sort, collator]);
+
+    const changeSort = (key: string) => {
+        setSort(current => current?.key !== key ? { key, direction: 'asc' }
+            : current.direction === 'asc' ? { key, direction: 'desc' } : null);
+    };
 
     const toggleRow = (id: string | number) => {
         if (ExpansionComponent) {
@@ -100,17 +122,25 @@ export function GenericTable<T extends { id: string | number }>({
 
     return (
         <Stack gap="md" className="GenericTable-container">
+            {sort && <Text size="xs" c="dimmed" role="status">Sorted on this page only.</Text>}
             <ScrollArea className="GenericTable-scrollArea" onScrollPositionChange={({ y }) => { }}>
                 <Table verticalSpacing="sm" highlightOnHover>
                     <Table.Thead>
                         <Table.Tr>
-                            {columns.map((col, index) => (
-                                <Table.Th key={index}>{col.header}</Table.Th>
+                            {columns.map((col) => (
+                                <Table.Th key={String(col.key)} aria-sort={sort?.key === String(col.key)
+                                    ? sort.direction === 'asc' ? 'ascending' : 'descending' : undefined}>
+                                    {col.sortValue ? <button type="button" className="GenericTable-sortButton"
+                                        aria-label={`Sort current page by ${col.header}`}
+                                        onClick={() => changeSort(String(col.key))}>
+                                        {col.header}{sort?.key === String(col.key) ? sort.direction === 'asc' ? ' ↑' : ' ↓' : ''}
+                                    </button> : col.header}
+                                </Table.Th>
                             ))}
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>
-                        {data.map((item) => (
+                        {sortedData.map((item) => (
                             <React.Fragment key={item.id}>
                                 <Table.Tr
                                     onClick={() => toggleRow(item.id)}
