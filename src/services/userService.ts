@@ -45,8 +45,6 @@ class UserService {
             take: params.take.toString(),
             skip: params.skip.toString(),
             IncludeTotal: 'true',
-            SortField: 'CreationTime',
-            SortOrder: 'Descending',
         };
         if (params.Filter?.Search?.SearchTerm) {
             queryParams['Filter.Search.SearchTerm'] = params.Filter.Search.SearchTerm;

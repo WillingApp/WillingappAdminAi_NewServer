@@ -15,7 +15,7 @@ const ROW_HEIGHT = 52;
 const UI_OFFSET = 350;
 
 const Groups: React.FC = () => {
-    const { page, setPage, take, skip, containerRef } = useTablePagination(ROW_HEIGHT, UI_OFFSET);
+    const { page, setPage, take, skip, containerRef, ready } = useTablePagination(ROW_HEIGHT, UI_OFFSET);
     const searchContext = useTableSearch();
     const [createModalOpened, setCreateModalOpened] = useState(false);
     const [deletingId, setDeletingId] = useState<number | null>(null);
@@ -28,6 +28,7 @@ const Groups: React.FC = () => {
     const { data, loading, error, execute } = useApi(groupService.getGroups);
 
     const loadData = useCallback(() => {
+        if (!ready) return;
         void execute({
             take,
             skip,
@@ -40,7 +41,7 @@ const Groups: React.FC = () => {
         }).catch(() => {
             // useApi exposes the failure in the screen.
         });
-    }, [execute, take, skip, debouncedSearch, activeFilter]);
+    }, [execute, take, skip, debouncedSearch, activeFilter, ready]);
 
     // Synchronize page-level settings with the global search in header
     useEffect(() => {
@@ -87,10 +88,11 @@ const Groups: React.FC = () => {
     }, [loadData]);
 
     const columns = useMemo<ColumnDef<GroupType>[]>(() => [
-        { header: 'ID', key: 'id' },
+        { header: 'ID', key: 'id', sortValue: group => group.id },
         {
             header: 'Name',
             key: 'name',
+            sortValue: group => group.name,
             render: (group) => (
                 <Group gap="sm">
                     <Avatar
@@ -104,10 +106,11 @@ const Groups: React.FC = () => {
                 </Group>
             )
         },
-        { header: 'Code', key: 'code' },
+        { header: 'Code', key: 'code', sortValue: group => group.code },
         {
             header: 'Open for All',
             key: 'isOpenForAll',
+            sortValue: group => Number(group.isOpenForAll),
             render: (group) => (
                 <Group gap="xs">
                     <ThemeIcon color={group.isOpenForAll ? 'green' : 'gray'} size="sm" variant="light">
@@ -122,6 +125,7 @@ const Groups: React.FC = () => {
         {
             header: 'Allow Posts',
             key: 'canAddPosts',
+            sortValue: group => Number(group.canAddPosts),
             render: (group) => (
                 <Group gap="xs">
                     <ThemeIcon color={group.canAddPosts ? 'blue' : 'gray'} size="sm" variant="light">
@@ -136,6 +140,7 @@ const Groups: React.FC = () => {
         {
             header: 'Users',
             key: 'users',
+            sortValue: group => group.users.length,
             render: (group) => (
                 <Group gap={4}>
                     <IconUsers size={14} color="gray" />
@@ -182,22 +187,25 @@ const Groups: React.FC = () => {
                         onChange={value => setActiveFilter(value === 'active' ? 'active' : 'all')}
                         allowDeselect={false} data={[{ value: 'all', label: 'All groups' },
                             { value: 'active', label: 'Active groups' }]} />
+                    <Button variant="subtle" onClick={() => { searchContext?.clearSearch(); setActiveFilter('all'); setPage(1); }}>
+                        Clear filters
+                    </Button>
                     <Button leftSection={<IconPlus size={18} />} onClick={() => setCreateModalOpened(true)}>
                         Create Group
                     </Button>
                 </Group>
             </Group>
 
-            {error && <Alert color="red" title="טעינת הקבוצות נכשלה" mb="md">
+            {error && <Alert color="red" title="Could not load groups" mb="md">
                 <Text mb="xs">{error}</Text>
-                <Button size="xs" variant="light" onClick={loadData}>ניסיון חוזר</Button>
+                <Button size="xs" variant="light" onClick={loadData}>Retry</Button>
             </Alert>}
             <div className="Groups-tableContainer" ref={containerRef}>
                 {!error && <GenericTable<GroupType>
                     data={data?.data?.items || []}
                     total={totalItems}
                     columns={columns}
-                    loading={loading}
+                    loading={loading || !ready}
                     page={page}
                     pageSize={take}
                     onPageChange={setPage}

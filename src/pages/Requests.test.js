@@ -28,7 +28,7 @@ const post = {
     content: 'Need medicine', duration: 60, distance: 0, expirationTime: '2026-11-01T00:00:00Z',
     isPublic: true, isActive: false, creationTime: '2026-10-01T00:00:00Z',
     updateTime: '2026-10-02T00:00:00Z', distanceFromLocation: null,
-    place: { city: { names: [{ languageId: 1, name: 'חיפה' }] },
+    place: { city: { names: [{ languageId: 1, name: 'חיפה' }, { languageId: 2, name: 'Haifa' }] },
         location: { latitude: 32.8, longitude: 35.0, names: [{ languageId: 1, name: 'Central' }] } },
     images: [{ id: 1, name: 'photo', url: 'https://example.invalid/post-photo.jpg' }],
     group: { id: 4, name: 'Helpers', imageUrl: null },
@@ -61,6 +61,8 @@ test('shows inactive posts with Delete available, Close disabled, pagination, an
     expect(await screen.findByText('Need medicine')).toBeInTheDocument();
     expect(screen.getByText('Nora')).toBeInTheDocument();
     expect(screen.getByText('Helpers')).toBeInTheDocument();
+    expect(screen.getByText('Haifa')).toBeInTheDocument();
+    expect(screen.queryByText('חיפה')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close request unavailable' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete post #12' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Delete post #12?');
@@ -75,6 +77,12 @@ test('shows inactive posts with Delete available, Close disabled, pagination, an
     await waitFor(() => expect(requestService.getRequests).toHaveBeenCalledWith(expect.objectContaining({
         skip: 0, Filter: { Search: { SearchTerm: 'medicine' } },
     })), { timeout: 2000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByLabelText('Search posts')).toHaveValue('');
+    await waitFor(() => {
+        const last = requestService.getRequests.mock.calls[requestService.getRequests.mock.calls.length - 1][0];
+        expect(last).toEqual(expect.objectContaining({ skip: 0, Filter: undefined }));
+    }, { timeout: 2000 });
 });
 
 test('confirmed deletion runs once, shows success, and reloads the list', async () => {
@@ -130,9 +138,26 @@ test('fetches full details, publisher, group, and image on expansion', async () 
     expect(await screen.findByText('Request #12')).toBeInTheDocument();
     expect(requestService.getPost).toHaveBeenCalledWith(12);
     expect(screen.getByText('0501234567')).toBeInTheDocument();
+    expect(screen.getAllByText('Haifa').length).toBeGreaterThan(1);
     expect(screen.getAllByText('Helpers').length).toBeGreaterThan(1);
     expect(screen.getByText('No')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'Post 12 image 1' })).toHaveAttribute('src', post.images[0].url);
+});
+
+test('keeps a city and address visible when only Hebrew names are available', async () => {
+    const hebrewPost = { ...post, place: {
+        city: { names: [{ languageId: 1, name: 'חיפה' }] },
+        location: { latitude: 32.8, longitude: 35.0,
+            names: [{ languageId: 1, name: 'רחוב הרצל' }] },
+    } };
+    requestService.getRequests.mockResolvedValue(list([hebrewPost]));
+    requestService.getPost.mockResolvedValue(hebrewPost);
+    renderRequests();
+    expect(await screen.findByText('חיפה')).toBeInTheDocument();
+    fireEvent.click(screen.getByText('Need medicine'));
+    expect(await screen.findByText('Request #12')).toBeInTheDocument();
+    expect(screen.getAllByText('חיפה')).toHaveLength(2);
+    expect(screen.getByText('רחוב הרצל')).toBeInTheDocument();
 });
 
 test('detail failure offers retry and missing linked entities have clear fallbacks', async () => {

@@ -3,23 +3,30 @@ import { Text, Box, Paper, Stack, Card, Group, Avatar, SimpleGrid, Divider, Titl
 import { User } from '../../services/userService';
 import { IconUser, IconSettings, IconCalendar, IconDeviceFloppy } from '@tabler/icons-react';
 import { userStatusLabel } from './userPresentation';
+import { Country } from '../../services/generalService';
 
 interface UserDetailExpansionProps {
     data: User;
+    countries: Country[] | null;
+    countryError: string | null;
 }
 
 const LANGUAGE_MAP: Record<number, string> = {
-    1: 'עברית',
-    2: 'אנגלית',
-    3: 'ערבית',
-    4: 'רוסית',
+    1: 'Hebrew',
+    2: 'English',
+    3: 'Arabic',
+    4: 'Russian',
 };
-const getCountryName = (id: number) => id === 91 ? 'ישראל' : id === 205 ? 'ארצות הברית' : `מדינה ${id}`;
-const getLanguageName = (id: number) => LANGUAGE_MAP[id] || `שפה ${id}`;
+const getLanguageName = (id: number) => LANGUAGE_MAP[id] || `Language ${id}`;
+const formatDate = (value: string) => Number.isFinite(Date.parse(value))
+    ? new Date(value).toLocaleString('en-GB') : '—';
 
-export const UserDetailExpansion: React.FC<UserDetailExpansionProps> = ({ data }) => {
+export const UserDetailExpansion: React.FC<UserDetailExpansionProps> = ({ data, countries, countryError }) => {
+    const country = countries?.find(item => item.id === data.countryId);
+    const countryName = countryError ? 'Country unavailable' : countries === null ? 'Loading country...'
+        : country?.names.find(name => name.languageId === 2)?.name || country?.iso2 || `Country ${data.countryId}`;
     return (
-        <Paper p="lg" withBorder bg="var(--mantine-color-gray-0)" radius="md" dir="rtl">
+        <Paper p="lg" withBorder bg="var(--mantine-color-gray-0)" radius="md" dir="ltr">
             <Stack gap="xl">
                 {/* Header Section */}
                 <Group justify="space-between" align="flex-start">
@@ -34,8 +41,8 @@ export const UserDetailExpansion: React.FC<UserDetailExpansionProps> = ({ data }
                             <IconUser size={40} />
                         </Avatar>
                         <Stack gap={0}>
-                            <Title order={4}>{data.name || 'משתמש ללא שם'}</Title>
-                            <Text size="sm" c="dimmed">מזהה משתמש: {data.id}</Text>
+                            <Title order={4} dir="auto">{data.name || 'Unnamed user'}</Title>
+                            <Text size="sm" c="dimmed">User ID: {data.id}</Text>
                         </Stack>
                     </Group>
                 </Group>
@@ -47,14 +54,14 @@ export const UserDetailExpansion: React.FC<UserDetailExpansionProps> = ({ data }
                         <Card.Section withBorder inheritPadding py="xs" bg="var(--mantine-color-blue-light)">
                             <Group gap="xs">
                                 <IconUser size={18} />
-                                <Text fw={600} size="sm">פרטים אישיים</Text>
+                                <Text fw={600} size="sm">Personal details</Text>
                             </Group>
                         </Card.Section>
                         <Stack gap="sm" mt="md">
-                            <DetailItem label="שם מלא" value={data.name || '—'} />
-                            <DetailItem label="מספר טלפון" value={data.phone || '—'} />
-                            <DetailItem label="שפה" value={getLanguageName(data.languageId)} />
-                            <DetailItem label="מדינה" value={getCountryName(data.countryId)} />
+                            <DetailItem label="Full name" value={data.name || '—'} />
+                            <DetailItem label="Phone number" value={data.phone || '—'} />
+                            <DetailItem label="Language" value={getLanguageName(data.languageId)} />
+                            <DetailItem label="Country" value={countryName} />
                         </Stack>
                     </Card>
 
@@ -62,20 +69,20 @@ export const UserDetailExpansion: React.FC<UserDetailExpansionProps> = ({ data }
                         <Card.Section withBorder inheritPadding py="xs" bg="var(--mantine-color-teal-light)">
                             <Group gap="xs">
                                 <IconSettings size={18} />
-                                <Text fw={600} size="sm">פרטי חשבון</Text>
+                                <Text fw={600} size="sm">Account details</Text>
                             </Group>
                         </Card.Section>
                         <Stack gap="sm" mt="md">
-                            <DetailItem label="סטטוס חשבון" value={userStatusLabel(data.statusId)} />
+                            <DetailItem label="Account status" value={userStatusLabel(data.statusId)} />
                             <DetailItem
-                                label="תאריך יצירה"
+                                label="Created"
                                 icon={<IconCalendar size={14} />}
-                                value={new Date(data.creationTime).toLocaleString('he-IL')}
+                                value={formatDate(data.creationTime)}
                             />
                             <DetailItem
-                                label="עדכון אחרון"
+                                label="Last updated"
                                 icon={<IconDeviceFloppy size={14} />}
-                                value={new Date(data.updateTime).toLocaleString('he-IL')}
+                                value={formatDate(data.updateTime)}
                             />
                         </Stack>
                     </Card>
@@ -93,6 +100,6 @@ const DetailItem = ({ label, value, icon }: { label: string; value: string | num
                 {label}
             </Text>
         </Group>
-        <Text size="sm" fw={500}>{value}</Text>
+        <Text size="sm" fw={500} dir="auto">{value}</Text>
     </Box>
 );

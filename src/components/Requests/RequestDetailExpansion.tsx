@@ -14,7 +14,7 @@ function formatDate(value: string | null): string {
 }
 
 function translatedName(names: { languageId: number; name: string }[] | null | undefined): string {
-    return names?.find(item => item.languageId === 1)?.name || names?.[0]?.name || '-';
+    return names?.find(item => item.languageId === 2 && item.name.trim())?.name || names?.find(item => item.name.trim())?.name || '-';
 }
 
 function coordinates(post: Post): string {

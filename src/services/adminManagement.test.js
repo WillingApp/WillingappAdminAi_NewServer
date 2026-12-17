@@ -258,6 +258,6 @@ test('an administrator loads app users through the admin route rather than the f
     await userService.getUsers({ take: 10, skip: 0 });
     const [url, options] = fetch.mock.calls[1];
     expect(new URL(url).pathname).toBe('/Admin/User');
-    expect(new URL(url).searchParams.get('SortField')).toBe('CreationTime');
+    expect(new URL(url).searchParams.get('SortField')).toBeNull();
     expect(options.headers.get('Authorization')).toBe('Bearer test-access-token');
 });

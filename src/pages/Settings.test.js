@@ -11,6 +11,7 @@ const admins = [{ id: 1, name: 'Current Admin', username: 'current', isActive: t
 const envelope = data => ({ isSuccessful: true, statusCode: 0, data });
 const response = body => ({ ok: true, status: 200, json: async () => body });
 
+beforeAll(() => { Element.prototype.scrollIntoView = jest.fn(); });
 beforeEach(() => {
     authService.clearSession();
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ userId: 1, username: 'current', name: 'Current Admin', accessToken: 'test-access-token', accessTokenExpiration: new Date(Date.now() + 60000).toISOString() }));
@@ -51,6 +52,26 @@ test('an older list response cannot replace newer administrator search results',
     });
     expect(screen.getByText('Refreshed Admin')).toBeInTheDocument();
     expect(screen.queryByText('Other Admin')).not.toBeInTheDocument();
+});
+
+test('clear filters reloads administrators without search or status restrictions', async () => {
+    renderSettings();
+    await screen.findByText('Other Admin');
+    fireEvent.change(screen.getByLabelText('Search administrators'), { target: { value: 'Other' } });
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) =>
+        new URL(url).searchParams.get('Filter.Search.SearchTerm') === 'Other')).toBe(true), { timeout: 2000 });
+    fireEvent.click(screen.getByRole('textbox', { name: 'Status' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Inactive', hidden: true }));
+    await waitFor(() => expect(fetch.mock.calls.some(([url]) =>
+        new URL(url).searchParams.get('Filter.IsActive') === 'false')).toBe(true));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByLabelText('Search administrators')).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Status' })).toHaveValue('All');
+    await waitFor(() => {
+        const last = new URL(fetch.mock.calls[fetch.mock.calls.length - 1][0]);
+        expect(last.searchParams.get('Filter.Search.SearchTerm')).toBeNull();
+        expect(last.searchParams.get('Filter.IsActive')).toBeNull();
+    }, { timeout: 2000 });
 });
 
 test('a request rejected after leaving Settings is handled without showing an error', async () => {
